@@ -1,0 +1,32 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install "ruff==0.15.14" "pytest>=8.0" "pandas>=2.2" openpyxl "sqlglot>=30" "duckdb-cli>=1.3"
+      - run: ruff check .
+      - run: pytest
+      - run: pytest --doctest-modules data-pipelines/sttm_function.py data-pipelines/df2table.py data-pipelines/df2insert.py data-pipelines/excel_ingestor.py
+      - uses: oven-sh/setup-bun@v2
+      - run: bun test ./sql
+      # Only agents with the Agent tool can start another agent. None here have it.
+      - name: Agents recommend reviewers, never invoke them
+        run: |
+          if grep -nE "(invoke|dispatch|spawn) .?[a-z]+-reviewer" ai_agents/*.md; then
+            echo "Write \"recommend the caller run X\" instead."
+            exit 1
+          fi
